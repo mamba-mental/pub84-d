@@ -1,0 +1,54 @@
+name: otelscan84
+on:
+  workflow_dispatch:
+    inputs:
+      part:
+        description: 'shard label'
+        required: true
+      prefixes:
+        description: 'comma 2-hex prefixes'
+        required: true
+      skip:
+        description: 'prefixes already done'
+        required: false
+        default: ''
+      conc:
+        description: 'concurrency'
+        required: false
+        default: '256'
+      budget:
+        description: 'budget minutes'
+        required: false
+        default: '300'
+concurrency:
+  group: otel3-${{ inputs.part }}
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps
+        run: python3 -m pip install --quiet requests aiohttp
+      - name: scan
+        env:
+          PART: ${{ inputs.part }}
+          PREFIXES: ${{ inputs.prefixes }}
+          SKIP_PREFIXES: ${{ inputs.skip }}
+          CONC: ${{ inputs.conc }}
+          BUDGET_MIN: ${{ inputs.budget }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AZ_KEY: ${{ secrets.AZ_KEY }}
+          GH_REPO: ${{ github.repository }}
+        run: python3 otelscan_run.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hits3-${{ inputs.part }}-${{ github.run_id }}
+          path: |
+            hits_${{ inputs.part }}.jsonl
+            progress_${{ inputs.part }}.json
+          if-no-files-found: ignore
